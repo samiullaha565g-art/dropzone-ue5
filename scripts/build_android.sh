@@ -58,6 +58,51 @@ else
   git -C "${ALS_DIR}" checkout "${ALS_TAG}" || true
 fi
 
+# UE 5.9 compatibility patch for ALS-Refactored ControlRig chain length node
+CHAIN_CPP="${ALS_DIR}/Source/ALS/Private/Nodes/AlsRigUnit_ChainLength.cpp"
+if [ "${UE_MINOR}" -ge 9 ] && [ -f "${CHAIN_CPP}" ]; then
+  python3 - "${CHAIN_CPP}" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = """\t\tconst auto* SingleParentElement{Cast<FRigSingleParentElement>(DescendantElement)};
+\t\tif (SingleParentElement != nullptr)
+\t\t{
+\t\t\tParentElement = SingleParentElement->ParentElement;
+\t\t\tChainLength = CalculateChainLength(AncestorElement, ParentElement, Hierarchy, TransformType, VisitedElements);
+\t\t}
+\t\telse
+\t\t{
+\t\t\tconst auto* MultiParentElement{Cast<FRigMultiParentElement>(DescendantElement)};
+\t\t\tif (MultiParentElement != nullptr)
+\t\t\t{
+\t\t\t\tfor (const auto& ParentConstraint : MultiParentElement->ParentConstraints)
+\t\t\t\t{
+\t\t\t\t\tParentElement = ParentConstraint.ParentElement;
+\t\t\t\t\tChainLength = CalculateChainLength(AncestorElement, ParentElement, Hierarchy, TransformType, VisitedElements);
+
+\t\t\t\t\tif (ChainLength >= 0.0f)
+\t\t\t\t\t{
+\t\t\t\t\t\tbreak;
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t}
+\t\t}"""
+new = """\t\tfor (const FRigElementKey& ParentKey : Hierarchy->GetParents(DescendantElement->GetKey()))
+\t\t{
+\t\t\tParentElement = const_cast<FRigTransformElement*>(Cast<FRigTransformElement>(Hierarchy->Find(ParentKey)));
+\t\t\tChainLength = CalculateChainLength(AncestorElement, ParentElement, Hierarchy, TransformType, VisitedElements);
+\t\t\tif (ChainLength >= 0.0f)
+\t\t\t{
+\t\t\t\tbreak;
+\t\t\t}
+\t\t}"""
+if old in s:
+    open(p, "w").write(s.replace(old, new))
+    print("Patched AlsRigUnit_ChainLength.cpp for UE 5.9")
+PYEOF
+fi
+
 # Copy Android signing keystore
 mkdir -p "${PROJ_DIR}/Build/Android"
 if [ -f "${KEYSTORE_PATH}" ]; then
