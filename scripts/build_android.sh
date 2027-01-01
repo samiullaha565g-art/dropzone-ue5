@@ -58,6 +58,12 @@ else
   git -C "${ALS_DIR}" checkout "${ALS_TAG}" || true
 fi
 
+# Align ALS.uplugin EngineVersion with installed UE (prevents UE 5.9 skipping plugin load!)
+if [ -f "${ALS_DIR}/ALS.uplugin" ]; then
+  jq --arg v "${UE_ASSOC}.0" '.EngineVersion = $v' "${ALS_DIR}/ALS.uplugin" > "${ALS_DIR}/ALS.uplugin.tmp" && mv "${ALS_DIR}/ALS.uplugin.tmp" "${ALS_DIR}/ALS.uplugin"
+  echo "Aligned ALS.uplugin EngineVersion -> ${UE_ASSOC}.0"
+fi
+
 # UE 5.9 compatibility patch for ALS-Refactored ControlRig chain length node
 CHAIN_CPP="${ALS_DIR}/Source/ALS/Private/Nodes/AlsRigUnit_ChainLength.cpp"
 if [ "${UE_MINOR}" -ge 9 ] && [ -f "${CHAIN_CPP}" ]; then
