@@ -1,4 +1,5 @@
 #include "DropZoneHUD.h"
+#include "DropZoneCombatFX.h"
 #include "DropZoneLoot.h"
 #include "AlsCharacter.h"
 #include "Utility/AlsGameplayTags.h"
@@ -198,7 +199,17 @@ void ADropZoneHUD::StartReload()
 	if (WeaponSlots[ActiveSlot].AmmoInMag >= Def->MagCap || Res <= 0) return;
 	ReloadDuration = Def->ReloadSec;
 	ReloadTimer = ReloadDuration;
+	FDropZoneAudio::PlayReload(this);
 	PushFeed(FString::Printf(TEXT("Reloading %s..."), *Def->DisplayName), FLinearColor(0.95f, 0.78f, 0.25f));
+}
+
+void ADropZoneHUD::NotifyTargetHit(bool bHeadshot)
+{
+	HitmarkerTimer = 0.22f;
+	bLastHitHead = bHeadshot;
+	Kills++;
+	FDropZoneAudio::PlayHitmarker(this, bHeadshot);
+	PushFeed(bHeadshot ? TEXT("Target Hit (HEADSHOT)!") : TEXT("Target Eliminated!"), FLinearColor(0.95f, 0.30f, 0.25f));
 }
 
 void ADropZoneHUD::UseFirstAid()
@@ -310,18 +321,26 @@ void ADropZoneHUD::FireActiveWeapon()
 	PC->AddYawInput(FMath::FRandRange(-0.18f, 0.18f) * Def->RecoilPitch);
 	RecoilPitchAccum = FMath::Min(8.0f, RecoilPitchAccum + Def->RecoilPitch);
 
-	// Aim point from camera crosshair
+	// Aim point from camera crosshair (ignore player pawn & attached weapon actors)
+	const FVector AimTraceStart = CamLoc + CamRot.Vector() * 140.0f;
 	const FVector AimTraceEnd = CamLoc + CamRot.Vector() * 25000.0f;
 	FVector AimPoint = AimTraceEnd;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(PUBGBullet), true, Als);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PUBGBullet), true);
+	if (Als)
+	{
+		Params.AddIgnoredActor(Als);
+		TArray<AActor*> AttachedActors;
+		Als->GetAttachedActors(AttachedActors, false, true);
+		Params.AddIgnoredActors(AttachedActors);
+	}
 	FHitResult AimHit;
-	if (World->LineTraceSingleByChannel(AimHit, CamLoc + CamRot.Vector() * 140.0f, AimTraceEnd, ECC_Visibility, Params))
+	if (World->LineTraceSingleByChannel(AimHit, AimTraceStart, AimTraceEnd, ECC_Visibility, Params))
 	{
 		AimPoint = AimHit.ImpactPoint;
 	}
 
 	// Use ALS character's own attached overlay weapon mesh muzzle if present
-	FVector Pos = CamLoc + CamRot.Vector() * 140.0f;
+	FVector MuzzlePos = CamLoc + CamRot.Vector() * 180.0f;
 	if (Als && Als->GetMesh())
 	{
 		TArray<USceneComponent*> Attached;
@@ -332,41 +351,36 @@ void ADropZoneHUD::FireActiveWeapon()
 			{
 				if (WpnMesh != Als->GetMesh() && WpnMesh->IsVisible())
 				{
-					Pos = WpnMesh->DoesSocketExist(TEXT("Muzzle"))
+					MuzzlePos = WpnMesh->DoesSocketExist(TEXT("Muzzle"))
 						? WpnMesh->GetSocketLocation(TEXT("Muzzle"))
-						: (WpnMesh->GetComponentLocation() + CamRot.Vector() * 45.0f);
+						: (WpnMesh->GetComponentLocation() + CamRot.Vector() * 55.0f);
 					break;
 				}
 			}
 		}
 	}
 
-	// Swept parabolic ballistic bullet drop simulation
-	const float Dt = 0.02f;
-	const FVector Gravity(0.0f, 0.0f, -980.0f * Def->GravityScale);
-	const FVector FireDir = (AimPoint - Pos).GetSafeNormal();
-	FVector Vel = FireDir * Def->MuzzleSpeedCm;
+	const FVector FireDir = (AimPoint - MuzzlePos).GetSafeNormal();
+	const FRotator FireRot = FireDir.Rotation();
 
-	for (int32 Step = 0; Step < 45; ++Step)
+	// 1. Gunshot Audio
+	FDropZoneAudio::PlayGunshot(this, Def->Id);
+
+	// 2. Muzzle Flash + Smoke VFX
+	ADropZoneVfxBurst::SpawnMuzzleFlash(World, MuzzlePos, FireRot);
+
+	// 3. Real Parabolic Bullet Projectiles (6 pellets for shotgun, 1 for others)
+	const int32 Pellets = (Def->Id == TEXT("s1897")) ? 6 : 1;
+	const float SpreadDeg = (Def->Id == TEXT("s1897")) ? 3.2f : (bAdsHeld ? 0.15f : 0.75f);
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	for (int32 p = 0; p < Pellets; ++p)
 	{
-		Vel += Gravity * Dt;
-		const FVector NextPos = Pos + Vel * Dt;
-		FHitResult Hit;
-		if (World->LineTraceSingleByChannel(Hit, Pos, NextPos, ECC_Visibility, Params))
+		const FVector Dir = FMath::VRandCone(FireDir, FMath::DegreesToRadians(SpreadDeg));
+		if (ADropZoneBullet* Bullet = World->SpawnActor<ADropZoneBullet>(MuzzlePos, Dir.Rotation(), SP))
 		{
-			if (AActor* HitActor = Hit.GetActor())
-			{
-				if (HitActor->ActorHasTag(TEXT("DropZoneTarget")))
-				{
-					HitmarkerTimer = 0.18f;
-					bLastHitHead = (Hit.ImpactPoint.Z > HitActor->GetActorLocation().Z + 45.0f);
-					Kills++;
-					PushFeed(bLastHitHead ? TEXT("Target Hit (HEADSHOT)!") : TEXT("Target Eliminated!"), FLinearColor(0.95f, 0.30f, 0.25f));
-				}
-			}
-			break;
+			Bullet->InitBullet(MuzzlePos, Dir * Def->MuzzleSpeedCm, Def->GravityScale, Als, this);
 		}
-		Pos = NextPos;
 	}
 }
 
@@ -542,7 +556,7 @@ bool ADropZoneHUD::OnTouchDown(int32 FingerId, const FVector2D& NormPos)
 		}
 		if (B.Id == TEXT("fire_l"))
 		{
-			bFireHeld = true; return true;
+			FireLeftFinger = FingerId; bFireHeld = true; return true;
 		}
 		if (B.Id == TEXT("ads")) { bAdsHeld = !bAdsHeld; return true; }
 		if (B.Id == TEXT("scope")) { CycleScope(); return true; }
@@ -633,12 +647,17 @@ bool ADropZoneHUD::OnTouchUp(int32 FingerId, const FVector2D& NormPos)
 	if (FingerId == FireFinger)
 	{
 		FireFinger = -1;
-		bFireHeld = false;
-		bSemiReleased = true;
+		bFireHeld = (FireLeftFinger >= 0);
+		if (!bFireHeld) bSemiReleased = true;
 		return true;
 	}
-	bFireHeld = false;
-	bSemiReleased = true;
+	if (FingerId == FireLeftFinger)
+	{
+		FireLeftFinger = -1;
+		bFireHeld = (FireFinger >= 0);
+		if (!bFireHeld) bSemiReleased = true;
+		return true;
+	}
 	return false;
 }
 

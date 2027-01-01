@@ -45,6 +45,7 @@ public:
 	void CycleScope();
 	void UseFirstAid();
 	void UseEnergyDrink();
+	void NotifyTargetHit(bool bHeadshot);
 
 	// State exposed for HUD
 	UPROPERTY(BlueprintReadOnly) TArray<FDropZoneWeaponSlot> WeaponSlots;
@@ -83,6 +84,7 @@ private:
 	FVector2D LookLast = FVector2D::ZeroVector;
 
 	int32 FireFinger = -1;
+	int32 FireLeftFinger = -1;
 	FVector2D FireLast = FVector2D::ZeroVector;
 	bool bFireHeld = false;
 	bool bAdsHeld = false;
