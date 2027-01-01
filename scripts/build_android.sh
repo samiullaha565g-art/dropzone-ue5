@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+UE_ROOT="${UE_ROOT:-/www/Ue5/Engine}"
+ANDROID_HOME="${ANDROID_HOME:-/www/Ue5/AndroidSDK}"
+ANDROID_NDK_ROOT="${ANDROID_NDK_ROOT:-${ANDROID_HOME}/ndk/25.1.8937393}"
+JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}"
+KEYSTORE_PATH="${KEYSTORE_PATH:-/www/Ue5/keystore/dropzone.keystore}"
+OUT_DIR="${OUT_DIR:-/www/Ue5/builds}"
+
+export UE_ROOT ANDROID_HOME ANDROID_SDK_ROOT="${ANDROID_HOME}" ANDROID_NDK_ROOT NDKROOT="${ANDROID_NDK_ROOT}" JAVA_HOME
+
+PROJ_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+UPROJ="${PROJ_DIR}/DropZoneUE5.uproject"
+RUNUAT="${UE_ROOT}/Engine/Build/BatchFiles/RunUAT.sh"
+
+if [ ! -x "${RUNUAT}" ]; then
+  echo "ERROR: Unreal Engine RunUAT.sh not found at ${RUNUAT}"
+  exit 1
+fi
+
+# Detect UE5 minor version (e.g. 5.5, 5.6, 5.7, 5.8) and sync matching ALS-Refactored tag
+BUILD_VER_FILE="${UE_ROOT}/Engine/Build/Build.version"
+UE_MAJOR=5
+UE_MINOR=5
+if [ -f "${BUILD_VER_FILE}" ]; then
+  UE_MAJOR=$(jq -r '.MajorVersion // 5' "${BUILD_VER_FILE}")
+  UE_MINOR=$(jq -r '.MinorVersion // 5' "${BUILD_VER_FILE}")
+fi
+UE_ASSOC="${UE_MAJOR}.${UE_MINOR}"
+echo "Detected UE ${UE_ASSOC} at ${UE_ROOT}"
+
+# Keep .uproject EngineAssociation aligned with installed UE
+jq --arg v "${UE_ASSOC}" '.EngineAssociation = $v' "${UPROJ}" > "${UPROJ}.tmp" && mv "${UPROJ}.tmp" "${UPROJ}"
+
+# Clone or update Sixze/ALS-Refactored matching installed UE version
+ALS_DIR="${PROJ_DIR}/Plugins/ALS-Refactored"
+ALS_TAG="ue-${UE_ASSOC}"
+if [ "${UE_MINOR}" -ge 8 ]; then
+  ALS_TAG="main"
+fi
+
+if [ ! -d "${ALS_DIR}/.git" ]; then
+  mkdir -p "${PROJ_DIR}/Plugins"
+  git clone --depth 1 --branch "${ALS_TAG}" https://github.com/Sixze/ALS-Refactored.git "${ALS_DIR}" \
+    || git clone --depth 1 https://github.com/Sixze/ALS-Refactored.git "${ALS_DIR}"
+else
+  git -C "${ALS_DIR}" fetch --depth 1 origin "${ALS_TAG}" || true
+  git -C "${ALS_DIR}" checkout "${ALS_TAG}" || true
+fi
+
+# Copy Android signing keystore
+mkdir -p "${PROJ_DIR}/Build/Android"
+if [ -f "${KEYSTORE_PATH}" ]; then
+  cp -f "${KEYSTORE_PATH}" "${PROJ_DIR}/Build/Android/dropzone.keystore"
+fi
+
+mkdir -p "${OUT_DIR}"
+
+echo "=== Building & Cooking DropZoneUE5 for Android (ARM64 Vulkan, Headless) ==="
+"${RUNUAT}" BuildCookRun \
+  -project="${UPROJ}" \
+  -noP4 \
+  -platform=Android \
+  -cookflavor=ASTC \
+  -clientconfig=Development \
+  -targetplatform=Android \
+  -architecture=arm64 \
+  -build \
+  -cook \
+  -stage \
+  -pak \
+  -archive \
+  -archivedirectory="${OUT_DIR}" \
+  -nullrhi \
+  -unattended \
+  -utf8output
+
+echo "=== Build complete! APKs in ${OUT_DIR}: ==="
+find "${OUT_DIR}" -name "*.apk" -exec ls -lh {} +
