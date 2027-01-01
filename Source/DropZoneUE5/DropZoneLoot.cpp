@@ -56,10 +56,10 @@ void ADropZoneLoot::InitLoot(const FDropZoneLootInfo& InInfo)
 
 	if (bIsWeapon)
 	{
-		USkeletalMesh* GunSk = LoadObject<USkeletalMesh>(nullptr, TEXT("/ALS/ALS/OverlayObjects/Rifle/SK_Als_Rifle.SK_Als_Rifle"));
+		USkeletalMesh* GunSk = LoadObject<USkeletalMesh>(nullptr, TEXT("/ALS/ALS/OverlayObjects/Rifle/SKM_Als_Rifle.SKM_Als_Rifle"));
 		if (InInfo.SubId == TEXT("ump"))
 		{
-			if (USkeletalMesh* Smg = LoadObject<USkeletalMesh>(nullptr, TEXT("/ALS/ALS/OverlayObjects/Pistol/SK_Als_Pistol.SK_Als_Pistol")))
+			if (USkeletalMesh* Smg = LoadObject<USkeletalMesh>(nullptr, TEXT("/ALS/ALS/OverlayObjects/Pistol/SKM_Als_Pistol.SKM_Als_Pistol")))
 			{
 				GunSk = Smg;
 			}

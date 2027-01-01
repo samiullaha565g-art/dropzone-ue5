@@ -305,18 +305,48 @@ void ADropZoneHUD::FireActiveWeapon()
 	FRotator CamRot;
 	PC->GetPlayerViewPoint(CamLoc, CamRot);
 
-	// Recoil kick
-	PC->AddPitchInput(-Def->RecoilPitch * 0.45f);
+	// Recoil kick (matches non-inverted AddPitchInput)
+	PC->AddPitchInput(Def->RecoilPitch * 0.45f);
 	PC->AddYawInput(FMath::FRandRange(-0.18f, 0.18f) * Def->RecoilPitch);
 	RecoilPitchAccum = FMath::Min(8.0f, RecoilPitchAccum + Def->RecoilPitch);
+
+	// Aim point from camera crosshair
+	const FVector AimTraceEnd = CamLoc + CamRot.Vector() * 25000.0f;
+	FVector AimPoint = AimTraceEnd;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PUBGBullet), true, Als);
+	FHitResult AimHit;
+	if (World->LineTraceSingleByChannel(AimHit, CamLoc + CamRot.Vector() * 140.0f, AimTraceEnd, ECC_Visibility, Params))
+	{
+		AimPoint = AimHit.ImpactPoint;
+	}
+
+	// Use ALS character's own attached overlay weapon mesh muzzle if present
+	FVector Pos = CamLoc + CamRot.Vector() * 140.0f;
+	if (Als && Als->GetMesh())
+	{
+		TArray<USceneComponent*> Attached;
+		Als->GetMesh()->GetChildrenComponents(true, Attached);
+		for (USceneComponent* Comp : Attached)
+		{
+			if (UMeshComponent* WpnMesh = Cast<UMeshComponent>(Comp))
+			{
+				if (WpnMesh != Als->GetMesh() && WpnMesh->IsVisible())
+				{
+					Pos = WpnMesh->DoesSocketExist(TEXT("Muzzle"))
+						? WpnMesh->GetSocketLocation(TEXT("Muzzle"))
+						: (WpnMesh->GetComponentLocation() + CamRot.Vector() * 45.0f);
+					break;
+				}
+			}
+		}
+	}
 
 	// Swept parabolic ballistic bullet drop simulation
 	const float Dt = 0.02f;
 	const FVector Gravity(0.0f, 0.0f, -980.0f * Def->GravityScale);
-	FVector Pos = CamLoc + CamRot.Vector() * 140.0f;
-	FVector Vel = CamRot.Vector() * Def->MuzzleSpeedCm;
+	const FVector FireDir = (AimPoint - Pos).GetSafeNormal();
+	FVector Vel = FireDir * Def->MuzzleSpeedCm;
 
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(PUBGBullet), true, Als);
 	for (int32 Step = 0; Step < 45; ++Step)
 	{
 		Vel += Gravity * Dt;
@@ -356,6 +386,15 @@ void ADropZoneHUD::UpdateMovementAndTimers(float DeltaSeconds)
 	AAlsCharacter* Als = GetAlsChar();
 	if (!PC || !Als) return;
 
+	// Ensure ALS built-in weapon overlay stays synced with equipped slot
+	const FGameplayTag DesiredOverlay = !WeaponSlots[ActiveSlot].bOccupied
+		? AlsOverlayModeTags::Default
+		: (WeaponSlots[ActiveSlot].WeaponId == TEXT("ump") ? AlsOverlayModeTags::PistolTwoHanded : AlsOverlayModeTags::Rifle);
+	if (Als->GetOverlayMode() != DesiredOverlay)
+	{
+		Als->SetOverlayMode(DesiredOverlay);
+	}
+
 	// Move ALS character from virtual joystick + auto-run
 	FVector2D MoveInp = JoyVec;
 	if (bAutoRun && JoyFinger < 0) MoveInp = FVector2D(0.0f, -1.0f);
@@ -372,8 +411,9 @@ void ADropZoneHUD::UpdateMovementAndTimers(float DeltaSeconds)
 
 	const bool bWantSprint = bHasMove && (MoveInp.Y < -0.70f) && !bAdsHeld && !bFireHeld && Als->GetStance() != AlsStanceTags::Crouching;
 	Als->SetDesiredGait(bWantSprint ? AlsGaitTags::Sprinting : (bHasMove ? AlsGaitTags::Running : AlsGaitTags::Walking));
-	Als->SetDesiredAiming(bAdsHeld || bFireHeld);
-	Als->SetDesiredRotationMode((bAdsHeld || bFireHeld) ? AlsRotationModeTags::Aiming : AlsRotationModeTags::VelocityDirection);
+	const bool bAimingNow = (bAdsHeld || bFireHeld) && ReloadTimer <= 0.0f;
+	Als->SetDesiredAiming(bAimingNow);
+	Als->SetDesiredRotationMode(bAimingNow ? AlsRotationModeTags::Aiming : AlsRotationModeTags::VelocityDirection);
 
 	// Scope FOV zoom
 	int32 Zoom = WeaponSlots[ActiveSlot].bOccupied ? WeaponSlots[ActiveSlot].ScopeZoom : 1;
@@ -570,7 +610,7 @@ bool ADropZoneHUD::OnTouchMove(int32 FingerId, const FVector2D& NormPos)
 		{
 			const float Sens = bAdsHeld ? 0.14f : 0.24f;
 			PC->AddYawInput(Delta.X * Sens);
-			PC->AddPitchInput(Delta.Y * Sens);
+			PC->AddPitchInput(-Delta.Y * Sens);
 		}
 		return true;
 	}
