@@ -80,7 +80,6 @@ def make_pbr_mat(mat_name, diff_path, norm_path=None, rough_path=None, tile=4.0,
         mel.connect_material_expressions(tex_coord, "", s_rough, "UVs")
         mel.connect_material_property(s_rough, "R", unreal.MaterialProperty.MP_ROUGHNESS)
 
-    mel.recompile_material(mat)
     eal.save_loaded_asset(mat)
     return mat
 

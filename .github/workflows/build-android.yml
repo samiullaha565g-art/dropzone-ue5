@@ -8,7 +8,7 @@ on:
       - 'Config/**'
       - 'Content/**'
       - 'DropZoneUE5.uproject'
-      - 'scripts/build_android.sh'
+      - 'scripts/**'
   workflow_dispatch:
 
 permissions:
