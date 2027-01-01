@@ -8,7 +8,7 @@ ADropZoneGameMode::ADropZoneGameMode()
 	HUDClass = ADropZoneHUD::StaticClass();
 	DefaultPawnClass = AAlsCharacterExample::StaticClass();
 
-	static ConstructorHelpers::FClassFinder<APawn> AlsBpPawn(TEXT("/ALS/ALSExtras/Blueprints/BP_Als_Character"));
+	static ConstructorHelpers::FClassFinder<APawn> AlsBpPawn(TEXT("/ALS/ALS/Character/B_Als_Character"));
 	if (AlsBpPawn.Succeeded() && AlsBpPawn.Class)
 	{
 		DefaultPawnClass = AlsBpPawn.Class;
