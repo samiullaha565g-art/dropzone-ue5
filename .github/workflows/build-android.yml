@@ -11,6 +11,9 @@ on:
       - 'scripts/build_android.sh'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     runs-on: [self-hosted, linux, x64]
