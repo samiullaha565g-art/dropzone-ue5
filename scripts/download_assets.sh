@@ -34,12 +34,14 @@ BASE_STEP="https://raw.githubusercontent.com/petroulacl/fps-asset-kit/main/sfx/f
 dl "${BASE_STEP}/Fantozzi-SandL1.ogg"                          "${CACHE_DIR}/audio/SFX_StepSand.ogg"
 dl "${BASE_STEP}/Fantozzi-StoneL1.ogg"                         "${CACHE_DIR}/audio/SFX_StepStone.ogg"
 
-# 3. Real 3D Environment Models (CC0 Poly Haven + Shooter Asset Library)
-dl "https://dl.polyhaven.org/file/ph-assets/Models/fbx/1k/fir_tree_01/fir_tree_01_1k.fbx"         "${CACHE_DIR}/env/SM_FirTree.fbx"
-dl "https://dl.polyhaven.org/file/ph-assets/Models/fbx/1k/wooden_crate_01/wooden_crate_01_1k.fbx" "${CACHE_DIR}/env/SM_WoodenCrate.fbx"
-dl "https://dl.polyhaven.org/file/ph-assets/Models/fbx/1k/rock_moss_set_02/rock_moss_set_02_1k.fbx" "${CACHE_DIR}/env/SM_RockMoss.fbx"
-dl "${BASE_LIB}/assets/vehicles/k-car-suv.glb"                 "${CACHE_DIR}/env/SM_SUV.glb"
-dl "${BASE_LIB}/assets/vehicles/k-car-truck.glb"               "${CACHE_DIR}/env/SM_Truck.glb"
+# 3. Lightweight 60-FPS Mobile Environment Models (CC0 Shooter Asset Library)
+dl "${BASE_LIB}/assets/nature/k-nature-tree-detailed.glb"          "${CACHE_DIR}/env/SM_PineTree.glb"
+dl "${BASE_LIB}/assets/nature/k-nature-tree-oak.glb"               "${CACHE_DIR}/env/SM_OakTree.glb"
+dl "${BASE_LIB}/assets/nature/k-nature-tree-palmdetailedtall.glb"  "${CACHE_DIR}/env/SM_PalmTree.glb"
+dl "${BASE_LIB}/assets/nature/k-mini-forest-rocks-low.glb"         "${CACHE_DIR}/env/SM_IslandRock.glb"
+dl "${BASE_LIB}/assets/props/k-prototype-crate.glb"                "${CACHE_DIR}/env/SM_WoodenCrate.glb" || dl "https://dl.polyhaven.org/file/ph-assets/Models/fbx/1k/wooden_crate_01/wooden_crate_01_1k.fbx" "${CACHE_DIR}/env/SM_WoodenCrate.fbx"
+dl "${BASE_LIB}/assets/vehicles/k-car-suv.glb"                     "${CACHE_DIR}/env/SM_SUV.glb"
+dl "${BASE_LIB}/assets/vehicles/k-car-truck.glb"                   "${CACHE_DIR}/env/SM_Truck.glb"
 
 # 4. Real 1K PBR Textures (CC0 Poly Haven)
 BASE_TEX="https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k"

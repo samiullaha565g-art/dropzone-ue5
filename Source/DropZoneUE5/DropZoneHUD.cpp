@@ -400,41 +400,64 @@ void ADropZoneHUD::UpdateMovementAndTimers(float DeltaSeconds)
 	AAlsCharacter* Als = GetAlsChar();
 	if (!PC || !Als) return;
 
-	// Customize ALS Soldier once (Tactical Camo + Helmet + Vest + Backpack)
+	// Customize ALS Soldier once (Olive Tactical Uniform + Charcoal Armor + Fitted Helmet & Backpack)
 	if (!bSoldierCustomized && Als->GetMesh())
 	{
 		bSoldierCustomized = true;
-		if (UMaterialInterface* CamoMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/DropZoneAssets/Materials/M_TacticalCamo.M_TacticalCamo")))
+		UMaterial* BaseMat = LoadObject<UMaterial>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+		if (BaseMat)
 		{
-			Als->GetMesh()->SetMaterial(0, CamoMat);
+			if (UMaterialInstanceDynamic* BodyMat = UMaterialInstanceDynamic::Create(BaseMat, Als))
+			{
+				BodyMat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.16f, 0.21f, 0.13f));
+				Als->GetMesh()->SetMaterial(0, BodyMat);
+			}
+			if (Als->GetMesh()->GetNumMaterials() > 1)
+			{
+				if (UMaterialInstanceDynamic* ArmorMat = UMaterialInstanceDynamic::Create(BaseMat, Als))
+				{
+					ArmorMat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.09f, 0.10f, 0.11f));
+					Als->GetMesh()->SetMaterial(1, ArmorMat);
+				}
+			}
 		}
 		if (UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
 		{
 			UStaticMeshComponent* Helmet = NewObject<UStaticMeshComponent>(Als);
 			Helmet->SetStaticMesh(Sphere);
 			Helmet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Helmet->SetCastShadow(false);
+			if (BaseMat)
+			{
+				if (UMaterialInstanceDynamic* HMat = UMaterialInstanceDynamic::Create(BaseMat, Als))
+				{
+					HMat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.12f, 0.15f, 0.10f));
+					Helmet->SetMaterial(0, HMat);
+				}
+			}
 			Helmet->RegisterComponent();
 			Helmet->AttachToComponent(Als->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("head"));
-			Helmet->SetRelativeLocation(FVector(0.0f, 0.0f, 10.0f));
-			Helmet->SetRelativeScale3D(FVector(0.24f, 0.22f, 0.16f));
+			Helmet->SetRelativeLocation(FVector(0.0f, 0.0f, 9.0f));
+			Helmet->SetRelativeScale3D(FVector(0.14f, 0.13f, 0.10f));
 		}
 		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 		{
-			UStaticMeshComponent* Vest = NewObject<UStaticMeshComponent>(Als);
-			Vest->SetStaticMesh(Cube);
-			Vest->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Vest->RegisterComponent();
-			Vest->AttachToComponent(Als->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("spine_03"));
-			Vest->SetRelativeLocation(FVector(2.0f, 0.0f, 4.0f));
-			Vest->SetRelativeScale3D(FVector(0.28f, 0.34f, 0.36f));
-
 			UStaticMeshComponent* Pack = NewObject<UStaticMeshComponent>(Als);
 			Pack->SetStaticMesh(Cube);
 			Pack->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Pack->SetCastShadow(false);
+			if (BaseMat)
+			{
+				if (UMaterialInstanceDynamic* PMat = UMaterialInstanceDynamic::Create(BaseMat, Als))
+				{
+					PMat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.28f, 0.23f, 0.15f));
+					Pack->SetMaterial(0, PMat);
+				}
+			}
 			Pack->RegisterComponent();
 			Pack->AttachToComponent(Als->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("spine_03"));
-			Pack->SetRelativeLocation(FVector(-18.0f, 0.0f, 4.0f));
-			Pack->SetRelativeScale3D(FVector(0.18f, 0.26f, 0.34f));
+			Pack->SetRelativeLocation(FVector(-14.0f, 0.0f, 2.0f));
+			Pack->SetRelativeScale3D(FVector(0.11f, 0.16f, 0.22f));
 		}
 	}
 
@@ -448,7 +471,7 @@ void ADropZoneHUD::UpdateMovementAndTimers(float DeltaSeconds)
 		Als->SetOverlayMode(DesiredOverlay);
 	}
 
-	// Attach real 3D gun mesh to ALS hand_r socket and hide generic ALS placeholder if real gun loaded
+	// Attach real 3D gun mesh to ALS hand_r socket with normalized real-world scale
 	if (ActiveWId != LastEquippedWeaponId && Als->GetMesh())
 	{
 		LastEquippedWeaponId = ActiveWId;
@@ -456,19 +479,20 @@ void ADropZoneHUD::UpdateMovementAndTimers(float DeltaSeconds)
 		{
 			EquippedGunMesh = NewObject<UStaticMeshComponent>(Als, TEXT("DropZoneEquippedGun"));
 			EquippedGunMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			EquippedGunMesh->SetCastShadow(false);
 			EquippedGunMesh->RegisterComponent();
 			EquippedGunMesh->AttachToComponent(Als->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("hand_r"));
-			EquippedGunMesh->SetRelativeLocation(FVector(6.0f, 4.0f, 2.0f));
+			EquippedGunMesh->SetRelativeLocation(FVector(2.0f, 4.0f, 1.0f));
 			EquippedGunMesh->SetRelativeRotation(FRotator(0.0f, 90.0f, 0.0f));
-			EquippedGunMesh->SetRelativeScale3D(FVector(1.05f));
 		}
 
 		FString GunPath;
-		if (ActiveWId == TEXT("m416"))       GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_M416.SM_M416");
-		else if (ActiveWId == TEXT("akm"))   GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_AKM.SM_AKM");
-		else if (ActiveWId == TEXT("ump"))   GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_UMP45.SM_UMP45");
-		else if (ActiveWId == TEXT("k98"))   GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_K98k.SM_K98k");
-		else if (ActiveWId == TEXT("s1897")) GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_S1897.SM_S1897");
+		float TargetLen = 82.0f;
+		if (ActiveWId == TEXT("m416"))       { GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_M416.SM_M416"); TargetLen = 82.0f; }
+		else if (ActiveWId == TEXT("akm"))   { GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_AKM.SM_AKM"); TargetLen = 85.0f; }
+		else if (ActiveWId == TEXT("ump"))   { GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_UMP45.SM_UMP45"); TargetLen = 58.0f; }
+		else if (ActiveWId == TEXT("k98"))   { GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_K98k.SM_K98k"); TargetLen = 96.0f; }
+		else if (ActiveWId == TEXT("s1897")) { GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_S1897.SM_S1897"); TargetLen = 90.0f; }
 
 		UStaticMesh* RealGun = GunPath.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *GunPath);
 		EquippedGunMesh->SetStaticMesh(RealGun);
@@ -476,6 +500,11 @@ void ADropZoneHUD::UpdateMovementAndTimers(float DeltaSeconds)
 
 		if (RealGun != nullptr)
 		{
+			const FVector Size = RealGun->GetBounds().BoxExtent * 2.0f;
+			const float MaxDim = FMath::Max3(Size.X, Size.Y, Size.Z);
+			const float NormScale = TargetLen / FMath::Max(1.0f, MaxDim);
+			EquippedGunMesh->SetRelativeScale3D(FVector(NormScale));
+
 			TArray<USceneComponent*> Attached;
 			Als->GetMesh()->GetChildrenComponents(true, Attached);
 			for (USceneComponent* Comp : Attached)

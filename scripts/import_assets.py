@@ -92,11 +92,14 @@ import_files([
     (f"{cache_dir}/weapons/SM_S1897.glb", "/Game/DropZoneAssets/Weapons", "SM_S1897"),
 ], is_mesh=True)
 
-# 2. Environment (.fbx & .glb)
+# 2. Environment (.glb / .fbx)
+crate_src = f"{cache_dir}/env/SM_WoodenCrate.glb" if os.path.exists(f"{cache_dir}/env/SM_WoodenCrate.glb") else f"{cache_dir}/env/SM_WoodenCrate.fbx"
 import_files([
-    (f"{cache_dir}/env/SM_FirTree.fbx",     "/Game/DropZoneAssets/Environment", "SM_FirTree"),
-    (f"{cache_dir}/env/SM_WoodenCrate.fbx", "/Game/DropZoneAssets/Environment", "SM_WoodenCrate"),
-    (f"{cache_dir}/env/SM_RockMoss.fbx",    "/Game/DropZoneAssets/Environment", "SM_RockMoss"),
+    (f"{cache_dir}/env/SM_PineTree.glb",    "/Game/DropZoneAssets/Environment", "SM_PineTree"),
+    (f"{cache_dir}/env/SM_OakTree.glb",     "/Game/DropZoneAssets/Environment", "SM_OakTree"),
+    (f"{cache_dir}/env/SM_PalmTree.glb",    "/Game/DropZoneAssets/Environment", "SM_PalmTree"),
+    (f"{cache_dir}/env/SM_IslandRock.glb",  "/Game/DropZoneAssets/Environment", "SM_IslandRock"),
+    (crate_src,                             "/Game/DropZoneAssets/Environment", "SM_WoodenCrate"),
     (f"{cache_dir}/env/SM_SUV.glb",         "/Game/DropZoneAssets/Environment", "SM_SUV"),
     (f"{cache_dir}/env/SM_Truck.glb",       "/Game/DropZoneAssets/Environment", "SM_Truck"),
 ], is_mesh=True)
@@ -130,4 +133,11 @@ make_pbr_mat("M_WoodCrate",    "/Game/DropZoneAssets/Textures/T_Wood_D", "/Game/
 make_pbr_mat("M_TacticalCamo", "/Game/DropZoneAssets/Textures/T_Camo_D", None, None, tile=2.0)
 
 eal.save_directory("/Game/DropZoneAssets", only_if_is_dirty=False, recursive=True)
-unreal.log("=== DropZoneUE5 Real Assets Imported Successfully ===")
+
+# 6. Create clean mobile-optimized Island Level /Game/Maps/L_DropZoneIsland
+if not eal.does_asset_exist("/Game/Maps/L_DropZoneIsland"):
+    unreal.EditorLevelLibrary.new_level("/Game/Maps/L_DropZoneIsland")
+    unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0.0, 0.0, 260.0), unreal.Rotator(0.0, 0.0, 0.0))
+    unreal.EditorLevelLibrary.save_current_level()
+
+unreal.log("=== DropZoneUE5 Real Assets & L_DropZoneIsland Ready ===")

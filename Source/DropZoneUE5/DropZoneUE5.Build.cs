@@ -19,7 +19,9 @@ public class DropZoneUE5 : ModuleRules
 			"Slate",
 			"SlateCore",
 			"ALS",
-			"ALSCamera"
+			"ALSCamera",
+			"ALSExtras",
+			"ProceduralMeshComponent"
 		});
 	}
 }

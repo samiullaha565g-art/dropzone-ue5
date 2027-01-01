@@ -64,10 +64,15 @@ void ADropZoneLoot::InitLoot(const FDropZoneLootInfo& InInfo)
 
 		if (UStaticMesh* RealGun = LoadObject<UStaticMesh>(nullptr, *AssetPath))
 		{
+			const FVector Size = RealGun->GetBounds().BoxExtent * 2.0f;
+			const float MaxDim = FMath::Max3(Size.X, Size.Y, Size.Z);
+			const float NormScale = 95.0f / FMath::Max(1.0f, MaxDim);
+
 			BoxMesh->SetStaticMesh(RealGun);
-			BoxMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 22.0f));
+			BoxMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
 			BoxMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 75.0f));
-			BoxMesh->SetRelativeScale3D(FVector(1.25f));
+			BoxMesh->SetRelativeScale3D(FVector(NormScale));
+			BoxMesh->SetCastShadow(false);
 		}
 		else
 		{
