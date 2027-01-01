@@ -3,12 +3,21 @@ set -euo pipefail
 
 UE_ROOT="${UE_ROOT:-/www/Ue5/Engine}"
 ANDROID_HOME="${ANDROID_HOME:-/www/Ue5/AndroidSDK}"
-ANDROID_NDK_ROOT="${ANDROID_NDK_ROOT:-${ANDROID_HOME}/ndk/25.1.8937393}"
+NDK_VER="27.2.12479018"
+ANDROID_NDK_ROOT="${ANDROID_HOME}/ndk/${NDK_VER}"
 JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}"
 KEYSTORE_PATH="${KEYSTORE_PATH:-/www/Ue5/keystore/dropzone.keystore}"
 OUT_DIR="${OUT_DIR:-/www/Ue5/builds}"
 
 export UE_ROOT ANDROID_HOME ANDROID_SDK_ROOT="${ANDROID_HOME}" ANDROID_NDK_ROOT NDKROOT="${ANDROID_NDK_ROOT}" JAVA_HOME
+
+# Ensure NDK r27c + Android 35 (required by UE 5.9) are installed
+SDKM="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+if [ ! -d "${ANDROID_NDK_ROOT}" ] && [ -x "${SDKM}" ]; then
+  echo "=== Installing Android NDK r27c (${NDK_VER}) + Android 35 for UE 5.9 ==="
+  yes | "${SDKM}" --licenses >/dev/null || true
+  "${SDKM}" "platforms;android-35" "build-tools;35.0.0" "ndk;${NDK_VER}"
+fi
 
 PROJ_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UPROJ="${PROJ_DIR}/DropZoneUE5.uproject"

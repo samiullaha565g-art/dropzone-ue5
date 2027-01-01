@@ -47,8 +47,10 @@ yes | "${CMDLINE_DIR}/bin/sdkmanager" --licenses >/dev/null || true
 "${CMDLINE_DIR}/bin/sdkmanager" \
   "platform-tools" \
   "platforms;android-34" \
+  "platforms;android-35" \
   "build-tools;34.0.0" \
-  "ndk;25.1.8937393"
+  "build-tools;35.0.0" \
+  "ndk;27.2.12479018"
 
 echo "=== [4/5] Generating Android signing keystore ==="
 if [ ! -f "${KEYSTORE_DIR}/dropzone.keystore" ]; then
@@ -63,8 +65,8 @@ sudo tee /etc/profile.d/ue5_android.sh >/dev/null <<EOF
 export UE_ROOT="${UE_ENGINE}"
 export ANDROID_HOME="${ANDROID_SDK}"
 export ANDROID_SDK_ROOT="${ANDROID_SDK}"
-export ANDROID_NDK_ROOT="${ANDROID_SDK}/ndk/25.1.8937393"
-export NDKROOT="${ANDROID_SDK}/ndk/25.1.8937393"
+export ANDROID_NDK_ROOT="${ANDROID_SDK}/ndk/27.2.12479018"
+export NDKROOT="${ANDROID_SDK}/ndk/27.2.12479018"
 export JAVA_HOME="/usr/lib/jvm/java-17-openjdk-amd64"
 export PATH="\$JAVA_HOME/bin:\$ANDROID_HOME/platform-tools:\$PATH"
 EOF

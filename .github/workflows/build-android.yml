@@ -17,7 +17,7 @@ jobs:
     env:
       UE_ROOT: /www/Ue5/Engine
       ANDROID_HOME: /www/Ue5/AndroidSDK
-      ANDROID_NDK_ROOT: /www/Ue5/AndroidSDK/ndk/25.1.8937393
+      ANDROID_NDK_ROOT: /www/Ue5/AndroidSDK/ndk/27.2.12479018
       JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
       KEYSTORE_PATH: /www/Ue5/keystore/dropzone.keystore
 
