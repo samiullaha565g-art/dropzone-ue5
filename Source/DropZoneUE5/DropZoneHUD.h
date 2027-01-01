@@ -7,7 +7,7 @@
 
 class AAlsCharacter;
 class ADropZoneLoot;
-class FDropZoneTouchProcessor;
+class SDropZoneTouchLayer;
 
 struct FDropZoneButtonRect
 {
@@ -69,7 +69,7 @@ private:
 	void DrawInventoryOverlay(float W, float H);
 	void PushFeed(const FString& Msg, const FLinearColor& Col = FLinearColor::White);
 
-	TSharedPtr<FDropZoneTouchProcessor> TouchProc;
+	TSharedPtr<SDropZoneTouchLayer> TouchLayer;
 	TArray<FDropZoneButtonRect> Buttons;
 
 	// Multitouch finger assignments

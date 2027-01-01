@@ -6,62 +6,105 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
-#include "Framework/Application/IInputProcessor.h"
-#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
-#include "Widgets/SViewport.h"
+#include "Widgets/SLeafWidget.h"
 
-class FDropZoneTouchProcessor : public IInputProcessor
+class SDropZoneTouchLayer : public SLeafWidget
 {
 public:
-	explicit FDropZoneTouchProcessor(ADropZoneHUD* InHUD) : OwnerHUD(InHUD) {}
+	SLATE_BEGIN_ARGS(SDropZoneTouchLayer) {}
+		SLATE_ARGUMENT(TWeakObjectPtr<ADropZoneHUD>, OwnerHUD)
+	SLATE_END_ARGS()
 
-	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override {}
-
-	virtual bool HandleTouchStartedEvent(FSlateApplication& SlateApp, const FPointerEvent& InTouchEvent) override
+	void Construct(const FArguments& InArgs)
 	{
-		if (OwnerHUD.IsValid())
-		{
-			return OwnerHUD->OnTouchDown(InTouchEvent.GetPointerIndex(), ToNormPos(InTouchEvent.GetScreenSpacePosition()));
-		}
-		return false;
+		OwnerHUD = InArgs._OwnerHUD;
+		SetVisibility(EVisibility::Visible);
 	}
 
-	virtual bool HandleTouchMovedEvent(FSlateApplication& SlateApp, const FPointerEvent& InTouchEvent) override
+	virtual bool SupportsKeyboardFocus() const override { return false; }
+
+	virtual FVector2D ComputeDesiredSize(float) const override
 	{
-		if (OwnerHUD.IsValid())
-		{
-			return OwnerHUD->OnTouchMove(InTouchEvent.GetPointerIndex(), ToNormPos(InTouchEvent.GetScreenSpacePosition()));
-		}
-		return false;
+		return FVector2D(1280.0f, 720.0f);
 	}
 
-	virtual bool HandleTouchEndedEvent(FSlateApplication& SlateApp, const FPointerEvent& InTouchEvent) override
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override
+	{
+		return LayerId;
+	}
+
+	virtual FReply OnTouchStarted(const FGeometry& MyGeometry, const FPointerEvent& InTouchEvent) override
 	{
 		if (OwnerHUD.IsValid())
 		{
-			return OwnerHUD->OnTouchUp(InTouchEvent.GetPointerIndex(), ToNormPos(InTouchEvent.GetScreenSpacePosition()));
+			OwnerHUD->OnTouchDown(InTouchEvent.GetPointerIndex(), ToNormPos(MyGeometry, InTouchEvent.GetScreenSpacePosition()));
+			return FReply::Handled();
 		}
-		return false;
+		return FReply::Unhandled();
+	}
+
+	virtual FReply OnTouchMoved(const FGeometry& MyGeometry, const FPointerEvent& InTouchEvent) override
+	{
+		if (OwnerHUD.IsValid())
+		{
+			OwnerHUD->OnTouchMove(InTouchEvent.GetPointerIndex(), ToNormPos(MyGeometry, InTouchEvent.GetScreenSpacePosition()));
+			return FReply::Handled();
+		}
+		return FReply::Unhandled();
+	}
+
+	virtual FReply OnTouchEnded(const FGeometry& MyGeometry, const FPointerEvent& InTouchEvent) override
+	{
+		if (OwnerHUD.IsValid())
+		{
+			OwnerHUD->OnTouchUp(InTouchEvent.GetPointerIndex(), ToNormPos(MyGeometry, InTouchEvent.GetScreenSpacePosition()));
+			return FReply::Handled();
+		}
+		return FReply::Unhandled();
+	}
+
+	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
+	{
+		if (!MouseEvent.IsTouchEvent() && OwnerHUD.IsValid())
+		{
+			OwnerHUD->OnTouchDown(99, ToNormPos(MyGeometry, MouseEvent.GetScreenSpacePosition()));
+			return FReply::Handled().CaptureMouse(SharedThis(this));
+		}
+		return FReply::Unhandled();
+	}
+
+	virtual FReply OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
+	{
+		if (!MouseEvent.IsTouchEvent() && HasMouseCapture() && OwnerHUD.IsValid())
+		{
+			OwnerHUD->OnTouchMove(99, ToNormPos(MyGeometry, MouseEvent.GetScreenSpacePosition()));
+			return FReply::Handled();
+		}
+		return FReply::Unhandled();
+	}
+
+	virtual FReply OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
+	{
+		if (!MouseEvent.IsTouchEvent() && HasMouseCapture() && OwnerHUD.IsValid())
+		{
+			OwnerHUD->OnTouchUp(99, ToNormPos(MyGeometry, MouseEvent.GetScreenSpacePosition()));
+			return FReply::Handled().ReleaseMouseCapture();
+		}
+		return FReply::Unhandled();
 	}
 
 private:
-	FVector2D ToNormPos(const FVector2D& ScreenPos) const
+	FVector2D ToNormPos(const FGeometry& MyGeometry, const FVector2D& ScreenPos) const
 	{
-		if (GEngine && GEngine->GameViewport)
+		const FVector2D Local = MyGeometry.AbsoluteToLocal(ScreenPos);
+		const FVector2D Size = MyGeometry.GetLocalSize();
+		if (Size.X > 1.0f && Size.Y > 1.0f)
 		{
-			if (TSharedPtr<SViewport> VP = GEngine->GameViewport->GetGameViewportWidget())
-			{
-				const FGeometry& Geo = VP->GetCachedGeometry();
-				const FVector2D Local = Geo.AbsoluteToLocal(ScreenPos);
-				const FVector2D Size = Geo.GetLocalSize();
-				if (Size.X > 1.0f && Size.Y > 1.0f)
-				{
-					return FVector2D(FMath::Clamp(Local.X / Size.X, 0.0f, 1.0f), FMath::Clamp(Local.Y / Size.Y, 0.0f, 1.0f));
-				}
-			}
+			return FVector2D(FMath::Clamp(Local.X / Size.X, 0.0f, 1.0f), FMath::Clamp(Local.Y / Size.Y, 0.0f, 1.0f));
 		}
 		return FVector2D(0.5f, 0.5f);
 	}
@@ -92,10 +135,10 @@ void ADropZoneHUD::BeginPlay()
 		Als->SetOverlayMode(AlsOverlayModeTags::Rifle);
 	}
 
-	if (FSlateApplication::IsInitialized())
+	if (GEngine && GEngine->GameViewport)
 	{
-		TouchProc = MakeShared<FDropZoneTouchProcessor>(this);
-		FSlateApplication::Get().RegisterInputPreProcessor(TouchProc, 0);
+		TouchLayer = SNew(SDropZoneTouchLayer).OwnerHUD(this);
+		GEngine->GameViewport->AddViewportWidgetContent(TouchLayer.ToSharedRef(), 100);
 	}
 
 	PushFeed(TEXT("Drop Zone UE5 + ALS-Refactored Ready!"), FLinearColor(0.25f, 0.90f, 0.45f));
@@ -103,10 +146,10 @@ void ADropZoneHUD::BeginPlay()
 
 void ADropZoneHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (TouchProc.IsValid() && FSlateApplication::IsInitialized())
+	if (TouchLayer.IsValid() && GEngine && GEngine->GameViewport)
 	{
-		FSlateApplication::Get().UnregisterInputPreProcessor(TouchProc);
-		TouchProc.Reset();
+		GEngine->GameViewport->RemoveViewportWidgetContent(TouchLayer.ToSharedRef());
+		TouchLayer.Reset();
 	}
 	Super::EndPlay(EndPlayReason);
 }
