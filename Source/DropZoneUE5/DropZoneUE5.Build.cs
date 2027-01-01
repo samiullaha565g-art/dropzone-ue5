@@ -14,6 +14,10 @@ public class DropZoneUE5 : ModuleRules
 			"InputCore",
 			"EnhancedInput",
 			"PhysicsCore",
+			"GameplayTags",
+			"UMG",
+			"Slate",
+			"SlateCore",
 			"ALS",
 			"ALSCamera"
 		});

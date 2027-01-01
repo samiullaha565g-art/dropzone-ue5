@@ -1,0 +1,111 @@
+#include "DropZoneLoot.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/SkeletalMesh.h"
+
+ADropZoneLoot::ADropZoneLoot()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
+
+	RingMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RingMesh"));
+	RingMesh->SetupAttachment(Root);
+	RingMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	BoxMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BoxMesh"));
+	BoxMesh->SetupAttachment(Root);
+	BoxMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	WeaponMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("WeaponMesh"));
+	WeaponMesh->SetupAttachment(Root);
+	WeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	if (UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+	{
+		RingMesh->SetStaticMesh(Cyl);
+		RingMesh->SetRelativeScale3D(FVector(0.85f, 0.85f, 0.03f));
+		RingMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 3.0f));
+	}
+	if (UStaticMesh* Box = LoadObject<UStaticMesh>(nullptr, TEXT("/ALS/ALS/OverlayObjects/Box/SM_Als_Box.SM_Als_Box")))
+	{
+		BoxMesh->SetStaticMesh(Box);
+		BoxMesh->SetRelativeScale3D(FVector(0.65f, 0.65f, 0.65f));
+		BoxMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 18.0f));
+	}
+	else if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+	{
+		BoxMesh->SetStaticMesh(Cube);
+		BoxMesh->SetRelativeScale3D(FVector(0.32f, 0.32f, 0.20f));
+		BoxMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 14.0f));
+	}
+}
+
+void ADropZoneLoot::InitLoot(const FDropZoneLootInfo& InInfo)
+{
+	LootInfo = InInfo;
+	BaseZ = GetActorLocation().Z;
+	Phase = FMath::FRandRange(0.0f, 6.28f);
+
+	const bool bIsWeapon = (InInfo.Type == EDropZoneLootType::Weapon);
+	BoxMesh->SetVisibility(!bIsWeapon);
+	WeaponMesh->SetVisibility(bIsWeapon);
+
+	if (bIsWeapon)
+	{
+		USkeletalMesh* GunSk = LoadObject<USkeletalMesh>(nullptr, TEXT("/ALS/ALS/OverlayObjects/Rifle/SK_Als_Rifle.SK_Als_Rifle"));
+		if (InInfo.SubId == TEXT("ump"))
+		{
+			if (USkeletalMesh* Smg = LoadObject<USkeletalMesh>(nullptr, TEXT("/ALS/ALS/OverlayObjects/Pistol/SK_Als_Pistol.SK_Als_Pistol")))
+			{
+				GunSk = Smg;
+			}
+		}
+		if (GunSk)
+		{
+			WeaponMesh->SetSkeletalMesh(GunSk);
+			WeaponMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 22.0f));
+			WeaponMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 75.0f));
+			WeaponMesh->SetRelativeScale3D(FVector(1.25f));
+		}
+	}
+
+	if (UMaterial* BaseMat = LoadObject<UMaterial>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+	{
+		UMaterialInstanceDynamic* RingMat = UMaterialInstanceDynamic::Create(BaseMat, this);
+		if (RingMat)
+		{
+			RingMat->SetVectorParameterValue(TEXT("Color"), InInfo.Tint);
+			RingMesh->SetMaterial(0, RingMat);
+		}
+		if (!bIsWeapon)
+		{
+			UMaterialInstanceDynamic* BoxMat = UMaterialInstanceDynamic::Create(BaseMat, this);
+			if (BoxMat)
+			{
+				BoxMat->SetVectorParameterValue(TEXT("Color"), InInfo.Tint * 0.75f);
+				BoxMesh->SetMaterial(0, BoxMat);
+			}
+		}
+	}
+}
+
+void ADropZoneLoot::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	Phase += DeltaTime * 2.2f;
+	const float Bob = FMath::Sin(Phase) * 4.0f;
+	if (WeaponMesh && WeaponMesh->IsVisible())
+	{
+		WeaponMesh->AddLocalRotation(FRotator(0.0f, DeltaTime * 55.0f, 0.0f));
+		WeaponMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 22.0f + Bob));
+	}
+	else if (BoxMesh && BoxMesh->IsVisible())
+	{
+		BoxMesh->AddLocalRotation(FRotator(0.0f, DeltaTime * 45.0f, 0.0f));
+		BoxMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f + Bob));
+	}
+}
