@@ -104,6 +104,11 @@ private:
 	float CanvasW = 1280.0f;
 	float CanvasH = 720.0f;
 	float SmoothedFps = 60.0f;
+	float FootstepTimer = 0.0f;
+	bool bSoldierCustomized = false;
+	FString LastEquippedWeaponId;
+
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> EquippedGunMesh;
 
 	struct FFeedEntry { FString Text; FLinearColor Color; float TimeLeft; };
 	TArray<FFeedEntry> Feed;

@@ -400,13 +400,92 @@ void ADropZoneHUD::UpdateMovementAndTimers(float DeltaSeconds)
 	AAlsCharacter* Als = GetAlsChar();
 	if (!PC || !Als) return;
 
+	// Customize ALS Soldier once (Tactical Camo + Helmet + Vest + Backpack)
+	if (!bSoldierCustomized && Als->GetMesh())
+	{
+		bSoldierCustomized = true;
+		if (UMaterialInterface* CamoMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/DropZoneAssets/Materials/M_TacticalCamo.M_TacticalCamo")))
+		{
+			Als->GetMesh()->SetMaterial(0, CamoMat);
+		}
+		if (UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
+		{
+			UStaticMeshComponent* Helmet = NewObject<UStaticMeshComponent>(Als);
+			Helmet->SetStaticMesh(Sphere);
+			Helmet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Helmet->RegisterComponent();
+			Helmet->AttachToComponent(Als->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("head"));
+			Helmet->SetRelativeLocation(FVector(0.0f, 0.0f, 10.0f));
+			Helmet->SetRelativeScale3D(FVector(0.24f, 0.22f, 0.16f));
+		}
+		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+		{
+			UStaticMeshComponent* Vest = NewObject<UStaticMeshComponent>(Als);
+			Vest->SetStaticMesh(Cube);
+			Vest->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Vest->RegisterComponent();
+			Vest->AttachToComponent(Als->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("spine_03"));
+			Vest->SetRelativeLocation(FVector(2.0f, 0.0f, 4.0f));
+			Vest->SetRelativeScale3D(FVector(0.28f, 0.34f, 0.36f));
+
+			UStaticMeshComponent* Pack = NewObject<UStaticMeshComponent>(Als);
+			Pack->SetStaticMesh(Cube);
+			Pack->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Pack->RegisterComponent();
+			Pack->AttachToComponent(Als->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("spine_03"));
+			Pack->SetRelativeLocation(FVector(-18.0f, 0.0f, 4.0f));
+			Pack->SetRelativeScale3D(FVector(0.18f, 0.26f, 0.34f));
+		}
+	}
+
 	// Ensure ALS built-in weapon overlay stays synced with equipped slot
-	const FGameplayTag DesiredOverlay = !WeaponSlots[ActiveSlot].bOccupied
+	const FString ActiveWId = WeaponSlots[ActiveSlot].bOccupied ? WeaponSlots[ActiveSlot].WeaponId : FString();
+	const FGameplayTag DesiredOverlay = ActiveWId.IsEmpty()
 		? AlsOverlayModeTags::Default
-		: (WeaponSlots[ActiveSlot].WeaponId == TEXT("ump") ? AlsOverlayModeTags::PistolTwoHanded : AlsOverlayModeTags::Rifle);
+		: (ActiveWId == TEXT("ump") ? AlsOverlayModeTags::PistolTwoHanded : AlsOverlayModeTags::Rifle);
 	if (Als->GetOverlayMode() != DesiredOverlay)
 	{
 		Als->SetOverlayMode(DesiredOverlay);
+	}
+
+	// Attach real 3D gun mesh to ALS hand_r socket and hide generic ALS placeholder if real gun loaded
+	if (ActiveWId != LastEquippedWeaponId && Als->GetMesh())
+	{
+		LastEquippedWeaponId = ActiveWId;
+		if (!EquippedGunMesh)
+		{
+			EquippedGunMesh = NewObject<UStaticMeshComponent>(Als, TEXT("DropZoneEquippedGun"));
+			EquippedGunMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			EquippedGunMesh->RegisterComponent();
+			EquippedGunMesh->AttachToComponent(Als->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("hand_r"));
+			EquippedGunMesh->SetRelativeLocation(FVector(6.0f, 4.0f, 2.0f));
+			EquippedGunMesh->SetRelativeRotation(FRotator(0.0f, 90.0f, 0.0f));
+			EquippedGunMesh->SetRelativeScale3D(FVector(1.05f));
+		}
+
+		FString GunPath;
+		if (ActiveWId == TEXT("m416"))       GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_M416.SM_M416");
+		else if (ActiveWId == TEXT("akm"))   GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_AKM.SM_AKM");
+		else if (ActiveWId == TEXT("ump"))   GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_UMP45.SM_UMP45");
+		else if (ActiveWId == TEXT("k98"))   GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_K98k.SM_K98k");
+		else if (ActiveWId == TEXT("s1897")) GunPath = TEXT("/Game/DropZoneAssets/Weapons/SM_S1897.SM_S1897");
+
+		UStaticMesh* RealGun = GunPath.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *GunPath);
+		EquippedGunMesh->SetStaticMesh(RealGun);
+		EquippedGunMesh->SetVisibility(RealGun != nullptr);
+
+		if (RealGun != nullptr)
+		{
+			TArray<USceneComponent*> Attached;
+			Als->GetMesh()->GetChildrenComponents(true, Attached);
+			for (USceneComponent* Comp : Attached)
+			{
+				if (USkeletalMeshComponent* Sk = Cast<USkeletalMeshComponent>(Comp))
+				{
+					if (Sk != Als->GetMesh()) Sk->SetVisibility(false);
+				}
+			}
+		}
 	}
 
 	// Move ALS character from virtual joystick + auto-run
@@ -428,6 +507,23 @@ void ADropZoneHUD::UpdateMovementAndTimers(float DeltaSeconds)
 	const bool bAimingNow = (bAdsHeld || bFireHeld) && ReloadTimer <= 0.0f;
 	Als->SetDesiredAiming(bAimingNow);
 	Als->SetDesiredRotationMode(bAimingNow ? AlsRotationModeTags::Aiming : AlsRotationModeTags::VelocityDirection);
+
+	// Footstep audio cadence
+	if (bHasMove && Als->GetCharacterMovement() && Als->GetCharacterMovement()->IsMovingOnGround())
+	{
+		FootstepTimer -= DeltaSeconds;
+		if (FootstepTimer <= 0.0f)
+		{
+			FootstepTimer = bWantSprint ? 0.28f : 0.42f;
+			const FVector Loc = Als->GetActorLocation();
+			const bool bOnRoad = (FMath::Abs(Loc.X) < 460.0f || FMath::Abs(Loc.Y) < 460.0f);
+			FDropZoneAudio::PlayFootstep(this, bOnRoad);
+		}
+	}
+	else
+	{
+		FootstepTimer = 0.05f;
+	}
 
 	// Scope FOV zoom
 	int32 Zoom = WeaponSlots[ActiveSlot].bOccupied ? WeaponSlots[ActiveSlot].ScopeZoom : 1;

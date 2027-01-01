@@ -51,26 +51,50 @@ void ADropZoneLoot::InitLoot(const FDropZoneLootInfo& InInfo)
 	Phase = FMath::FRandRange(0.0f, 6.28f);
 
 	const bool bIsWeapon = (InInfo.Type == EDropZoneLootType::Weapon);
-	BoxMesh->SetVisibility(!bIsWeapon);
-	WeaponMesh->SetVisibility(bIsWeapon);
+	BoxMesh->SetVisibility(true);
+	WeaponMesh->SetVisibility(false);
 
 	if (bIsWeapon)
 	{
-		USkeletalMesh* GunSk = LoadObject<USkeletalMesh>(nullptr, TEXT("/ALS/ALS/OverlayObjects/Rifle/SKM_Als_Rifle.SKM_Als_Rifle"));
-		if (InInfo.SubId == TEXT("ump"))
+		FString AssetPath = TEXT("/Game/DropZoneAssets/Weapons/SM_M416.SM_M416");
+		if (InInfo.SubId == TEXT("akm"))        AssetPath = TEXT("/Game/DropZoneAssets/Weapons/SM_AKM.SM_AKM");
+		else if (InInfo.SubId == TEXT("ump"))   AssetPath = TEXT("/Game/DropZoneAssets/Weapons/SM_UMP45.SM_UMP45");
+		else if (InInfo.SubId == TEXT("k98"))   AssetPath = TEXT("/Game/DropZoneAssets/Weapons/SM_K98k.SM_K98k");
+		else if (InInfo.SubId == TEXT("s1897")) AssetPath = TEXT("/Game/DropZoneAssets/Weapons/SM_S1897.SM_S1897");
+
+		if (UStaticMesh* RealGun = LoadObject<UStaticMesh>(nullptr, *AssetPath))
 		{
-			if (USkeletalMesh* Smg = LoadObject<USkeletalMesh>(nullptr, TEXT("/ALS/ALS/OverlayObjects/Pistol/SKM_Als_Pistol.SKM_Als_Pistol")))
+			BoxMesh->SetStaticMesh(RealGun);
+			BoxMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 22.0f));
+			BoxMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 75.0f));
+			BoxMesh->SetRelativeScale3D(FVector(1.25f));
+		}
+		else
+		{
+			BoxMesh->SetVisibility(false);
+			WeaponMesh->SetVisibility(true);
+			USkeletalMesh* GunSk = LoadObject<USkeletalMesh>(nullptr, TEXT("/ALS/ALS/OverlayObjects/Rifle/SKM_Als_Rifle.SKM_Als_Rifle"));
+			if (InInfo.SubId == TEXT("ump"))
 			{
-				GunSk = Smg;
+				if (USkeletalMesh* Smg = LoadObject<USkeletalMesh>(nullptr, TEXT("/ALS/ALS/OverlayObjects/Pistol/SKM_Als_Pistol.SKM_Als_Pistol")))
+				{
+					GunSk = Smg;
+				}
+			}
+			if (GunSk)
+			{
+				WeaponMesh->SetSkeletalMesh(GunSk);
+				WeaponMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 22.0f));
+				WeaponMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 75.0f));
+				WeaponMesh->SetRelativeScale3D(FVector(1.25f));
 			}
 		}
-		if (GunSk)
-		{
-			WeaponMesh->SetSkeletalMesh(GunSk);
-			WeaponMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 22.0f));
-			WeaponMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 75.0f));
-			WeaponMesh->SetRelativeScale3D(FVector(1.25f));
-		}
+	}
+	else if (UStaticMesh* Crate = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/DropZoneAssets/Environment/SM_WoodenCrate.SM_WoodenCrate")))
+	{
+		BoxMesh->SetStaticMesh(Crate);
+		BoxMesh->SetRelativeScale3D(FVector(0.42f));
+		BoxMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
 	}
 
 	if (UMaterial* BaseMat = LoadObject<UMaterial>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
@@ -81,7 +105,7 @@ void ADropZoneLoot::InitLoot(const FDropZoneLootInfo& InInfo)
 			RingMat->SetVectorParameterValue(TEXT("Color"), InInfo.Tint);
 			RingMesh->SetMaterial(0, RingMat);
 		}
-		if (!bIsWeapon)
+		if (!bIsWeapon && !LoadObject<UStaticMesh>(nullptr, TEXT("/Game/DropZoneAssets/Environment/SM_WoodenCrate.SM_WoodenCrate")))
 		{
 			UMaterialInstanceDynamic* BoxMat = UMaterialInstanceDynamic::Create(BaseMat, this);
 			if (BoxMat)

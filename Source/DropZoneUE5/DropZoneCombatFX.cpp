@@ -230,6 +230,18 @@ static void PlayGeneratedPCM(UObject* WorldContext, const TArray<int16>& Samples
 
 void FDropZoneAudio::PlayGunshot(UObject* WorldContext, const FString& WeaponId)
 {
+	FString SfxPath = TEXT("/Game/DropZoneAssets/Audio/SFX_M416.SFX_M416");
+	if (WeaponId == TEXT("akm"))        SfxPath = TEXT("/Game/DropZoneAssets/Audio/SFX_AKM.SFX_AKM");
+	else if (WeaponId == TEXT("ump"))   SfxPath = TEXT("/Game/DropZoneAssets/Audio/SFX_UMP45.SFX_UMP45");
+	else if (WeaponId == TEXT("k98"))   SfxPath = TEXT("/Game/DropZoneAssets/Audio/SFX_K98k.SFX_K98k");
+	else if (WeaponId == TEXT("s1897")) SfxPath = TEXT("/Game/DropZoneAssets/Audio/SFX_S1897.SFX_S1897");
+
+	if (USoundWave* RealWave = LoadObject<USoundWave>(nullptr, *SfxPath))
+	{
+		UGameplayStatics::PlaySound2D(WorldContext, RealWave, 1.0f, FMath::FRandRange(0.96f, 1.04f));
+		return;
+	}
+
 	const int32 SR = 22050;
 	float Dur = 0.18f;
 	float PunchFreq = 140.0f;
@@ -264,6 +276,12 @@ void FDropZoneAudio::PlayGunshot(UObject* WorldContext, const FString& WeaponId)
 
 void FDropZoneAudio::PlayReload(UObject* WorldContext)
 {
+	if (USoundWave* RealWave = LoadObject<USoundWave>(nullptr, TEXT("/Game/DropZoneAssets/Audio/SFX_Reload.SFX_Reload")))
+	{
+		UGameplayStatics::PlaySound2D(WorldContext, RealWave, 0.90f, 1.0f);
+		return;
+	}
+
 	const int32 SR = 22050;
 	const int32 Count = FMath::RoundToInt(SR * 0.24f);
 	TArray<int16> Samples;
@@ -304,4 +322,15 @@ void FDropZoneAudio::PlayHitmarker(UObject* WorldContext, bool bHeadshot)
 	}
 
 	PlayGeneratedPCM(WorldContext, Samples, 0.90f, 1.0f);
+}
+
+void FDropZoneAudio::PlayFootstep(UObject* WorldContext, bool bOnRoad)
+{
+	const TCHAR* Path = bOnRoad
+		? TEXT("/Game/DropZoneAssets/Audio/SFX_StepStone.SFX_StepStone")
+		: TEXT("/Game/DropZoneAssets/Audio/SFX_StepSand.SFX_StepSand");
+	if (USoundWave* StepWave = LoadObject<USoundWave>(nullptr, Path))
+	{
+		UGameplayStatics::PlaySound2D(WorldContext, StepWave, 0.55f, FMath::FRandRange(0.90f, 1.10f));
+	}
 }

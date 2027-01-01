@@ -152,36 +152,53 @@ void UDropZoneWorldSubsystem::UpgradeGraphicsAndWorld(UWorld* World)
 		}
 	}
 
-	// 2. Replace orange/checkerboard prototype floor & blocks with natural grass / concrete / olive metal
+	// 2. Load Real Imported PBR Materials
+	UMaterialInterface* GrassMat    = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/DropZoneAssets/Materials/M_GrassTerrain.M_GrassTerrain"));
+	UMaterialInterface* AsphaltMat  = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/DropZoneAssets/Materials/M_AsphaltRoad.M_AsphaltRoad"));
+	UMaterialInterface* ConcreteMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/DropZoneAssets/Materials/M_ConcreteWall.M_ConcreteWall"));
+	UMaterialInterface* WoodMat     = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/DropZoneAssets/Materials/M_WoodCrate.M_WoodCrate"));
+
+	// Replace orange/checkerboard prototype floor & blocks with real PBR materials
 	TArray<AActor*> MeshActors;
 	UGameplayStatics::GetAllActorsOfClass(World, AStaticMeshActor::StaticClass(), MeshActors);
 	for (AActor* A : MeshActors)
 	{
 		AStaticMeshActor* SMA = Cast<AStaticMeshActor>(A);
 		if (!SMA || !SMA->GetStaticMeshComponent()) continue;
+		UStaticMeshComponent* MC = SMA->GetStaticMeshComponent();
 		const FString N = SMA->GetName();
 		const FVector Sc = SMA->GetActorScale3D();
 		if (N.Contains(TEXT("Floor")) || Sc.X > 15.0f || Sc.Y > 15.0f)
 		{
-			ApplyColorMat(SMA->GetStaticMeshComponent(), FLinearColor(0.14f, 0.23f, 0.09f), World);
+			if (GrassMat) { for (int32 i = 0; i < MC->GetNumMaterials(); ++i) MC->SetMaterial(i, GrassMat); }
+			else ApplyColorMat(MC, FLinearColor(0.14f, 0.23f, 0.09f), World);
 		}
 		else if (N.Contains(TEXT("Crate")) || N.Contains(TEXT("Box")))
 		{
-			ApplyColorMat(SMA->GetStaticMeshComponent(), FLinearColor(0.32f, 0.22f, 0.12f), World);
-		}
-		else if (N.Contains(TEXT("Barrel")))
-		{
-			ApplyColorMat(SMA->GetStaticMeshComponent(), FLinearColor(0.22f, 0.30f, 0.20f), World);
+			if (WoodMat) { for (int32 i = 0; i < MC->GetNumMaterials(); ++i) MC->SetMaterial(i, WoodMat); }
+			else ApplyColorMat(MC, FLinearColor(0.32f, 0.22f, 0.12f), World);
 		}
 		else if (!N.Contains(TEXT("Sphere")))
 		{
-			ApplyColorMat(SMA->GetStaticMeshComponent(), FLinearColor(0.38f, 0.37f, 0.34f), World);
+			if (ConcreteMat) { for (int32 i = 0; i < MC->GetNumMaterials(); ++i) MC->SetMaterial(i, ConcreteMat); }
+			else ApplyColorMat(MC, FLinearColor(0.38f, 0.37f, 0.34f), World);
 		}
 	}
 
-	// 3. Build Asphalt Crossroad + Dashed Lines + Cover Crates + Trees around Playground
-	SpawnBoxActor(World, FVector(0.0f, 0.0f, 2.0f), FVector(120.0f, 9.0f, 0.06f), FLinearColor(0.08f, 0.09f, 0.10f), false);
-	SpawnBoxActor(World, FVector(0.0f, 0.0f, 2.5f), FVector(9.0f, 120.0f, 0.06f), FLinearColor(0.08f, 0.09f, 0.10f), false);
+	// 3. Build Asphalt Crossroad with real PBR Asphalt Material + Dashed Markings
+	auto SpawnTexturedBox = [&](const FVector& Loc, const FVector& Scale, UMaterialInterface* Mat, const FLinearColor& FallbackCol, bool bCollide)
+	{
+		if (AStaticMeshActor* Box = SpawnBoxActor(World, Loc, Scale, FallbackCol, bCollide))
+		{
+			if (Mat && Box->GetStaticMeshComponent())
+			{
+				Box->GetStaticMeshComponent()->SetMaterial(0, Mat);
+			}
+		}
+	};
+
+	SpawnTexturedBox(FVector(0.0f, 0.0f, 2.0f), FVector(120.0f, 9.0f, 0.06f), AsphaltMat, FLinearColor(0.08f, 0.09f, 0.10f), false);
+	SpawnTexturedBox(FVector(0.0f, 0.0f, 2.5f), FVector(9.0f, 120.0f, 0.06f), AsphaltMat, FLinearColor(0.08f, 0.09f, 0.10f), false);
 	for (int32 i = -50; i <= 50; i += 10)
 	{
 		if (FMath::Abs(i) < 8) continue;
@@ -189,36 +206,75 @@ void UDropZoneWorldSubsystem::UpgradeGraphicsAndWorld(UWorld* World)
 		SpawnBoxActor(World, FVector(0.0f, i * 100.0f, 5.5f), FVector(0.24f, 3.2f, 0.02f), FLinearColor(0.85f, 0.80f, 0.55f), false);
 	}
 
-	// Tactical Trees around perimeter & forest flanks
-	UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	UStaticMesh* Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
-	if (Cyl && Cone)
+	// 4. Enterable Concrete Compound Buildings (with open doorways & roofs)
+	auto SpawnCompound = [&](const FVector& Center)
 	{
-		const FVector TreeSpots[] = {
-			FVector(1800, 1400, 0), FVector(2600, -1500, 0), FVector(-2200, 1800, 0), FVector(-2800, -2100, 0),
-			FVector(3500, 2200, 0), FVector(-3600, 2600, 0), FVector(1500, -3200, 0), FVector(-1700, 3400, 0),
-			FVector(4200, -900, 0), FVector(-4100, -1100, 0), FVector(900, 4100, 0), FVector(-900, -4200, 0)
-		};
-		for (const FVector& TP : TreeSpots)
+		// Floor slab, roof, back wall, side walls, front doorway pillars
+		SpawnTexturedBox(Center + FVector(0, 0, 8), FVector(8.0f, 8.0f, 0.16f), ConcreteMat, FLinearColor(0.4f, 0.4f, 0.4f), true);
+		SpawnTexturedBox(Center + FVector(0, 0, 340), FVector(8.4f, 8.4f, 0.24f), ConcreteMat, FLinearColor(0.32f, 0.32f, 0.34f), true);
+		SpawnTexturedBox(Center + FVector(-385, 0, 175), FVector(0.3f, 8.0f, 3.3f), ConcreteMat, FLinearColor(0.45f, 0.44f, 0.42f), true);
+		SpawnTexturedBox(Center + FVector(0, -385, 175), FVector(8.0f, 0.3f, 3.3f), ConcreteMat, FLinearColor(0.45f, 0.44f, 0.42f), true);
+		SpawnTexturedBox(Center + FVector(0, 385, 175), FVector(8.0f, 0.3f, 3.3f), ConcreteMat, FLinearColor(0.45f, 0.44f, 0.42f), true);
+		SpawnTexturedBox(Center + FVector(385, -240, 175), FVector(0.3f, 3.2f, 3.3f), ConcreteMat, FLinearColor(0.45f, 0.44f, 0.42f), true);
+		SpawnTexturedBox(Center + FVector(385, 240, 175), FVector(0.3f, 3.2f, 3.3f), ConcreteMat, FLinearColor(0.45f, 0.44f, 0.42f), true);
+	};
+	SpawnCompound(FVector(1100.0f, -1200.0f, 0.0f));
+	SpawnCompound(FVector(-1400.0f, 1250.0f, 0.0f));
+
+	// 5. Real Imported 3D Trees, Mossy Rocks, Wooden Supply Crates, and Parked Vehicles
+	auto SpawnProp = [&](UStaticMesh* Mesh, const FVector& Loc, const FRotator& Rot, const FVector& Scale)
+	{
+		if (!Mesh) return;
+		if (AStaticMeshActor* Prop = World->SpawnActor<AStaticMeshActor>(Loc, Rot, SkyParams))
 		{
-			if (AStaticMeshActor* Trunk = World->SpawnActor<AStaticMeshActor>(TP + FVector(0, 0, 160), FRotator::ZeroRotator, SkyParams))
-			{
-				Trunk->GetStaticMeshComponent()->SetStaticMesh(Cyl);
-				Trunk->GetStaticMeshComponent()->SetWorldScale3D(FVector(0.42f, 0.42f, 3.2f));
-				ApplyColorMat(Trunk->GetStaticMeshComponent(), FLinearColor(0.20f, 0.12f, 0.06f), World);
-			}
-			for (int32 L = 0; L < 2; ++L)
-			{
-				if (AStaticMeshActor* Leaf = World->SpawnActor<AStaticMeshActor>(TP + FVector(0, 0, 340 + L * 140), FRotator::ZeroRotator, SkyParams))
-				{
-					Leaf->GetStaticMeshComponent()->SetStaticMesh(Cone);
-					const float R = 2.6f - L * 0.6f;
-					Leaf->GetStaticMeshComponent()->SetWorldScale3D(FVector(R, R, 2.4f));
-					ApplyColorMat(Leaf->GetStaticMeshComponent(), FLinearColor(0.08f, 0.22f + L * 0.04f, 0.05f), World);
-				}
-			}
+			UStaticMeshComponent* MC = Prop->GetStaticMeshComponent();
+			MC->SetMobility(EComponentMobility::Static);
+			MC->SetStaticMesh(Mesh);
+			MC->SetWorldScale3D(Scale);
+			MC->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		}
+	};
+
+	UStaticMesh* FirTree  = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/DropZoneAssets/Environment/SM_FirTree.SM_FirTree"));
+	UStaticMesh* RockMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/DropZoneAssets/Environment/SM_RockMoss.SM_RockMoss"));
+	UStaticMesh* CrateMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/DropZoneAssets/Environment/SM_WoodenCrate.SM_WoodenCrate"));
+	UStaticMesh* SuvMesh  = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/DropZoneAssets/Environment/SM_SUV.SM_SUV"));
+	UStaticMesh* TruckMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/DropZoneAssets/Environment/SM_Truck.SM_Truck"));
+
+	const FVector TreeSpots[] = {
+		FVector(1800, 1400, 0), FVector(2600, -1500, 0), FVector(-2200, 1800, 0), FVector(-2800, -2100, 0),
+		FVector(3500, 2200, 0), FVector(-3600, 2600, 0), FVector(1500, -3200, 0), FVector(-1700, 3400, 0),
+		FVector(4200, -900, 0), FVector(-4100, -1100, 0), FVector(900, 4100, 0), FVector(-900, -4200, 0),
+		FVector(2300, 2900, 0), FVector(-2400, 3100, 0), FVector(3100, -2700, 0), FVector(-3200, -2900, 0)
+	};
+	for (int32 i = 0; i < UE_ARRAY_COUNT(TreeSpots); ++i)
+	{
+		if (FirTree)
+		{
+			const float S = 1.05f + (i % 4) * 0.18f;
+			SpawnProp(FirTree, TreeSpots[i], FRotator(0.0f, i * 47.0f, 0.0f), FVector(S));
 		}
 	}
+
+	const FVector RockSpots[] = {
+		FVector(850, 950, 0), FVector(-950, -850, 0), FVector(1900, -650, 0), FVector(-1950, 700, 0),
+		FVector(600, 2400, 0), FVector(-750, -2300, 0)
+	};
+	for (int32 i = 0; i < UE_ARRAY_COUNT(RockSpots); ++i)
+	{
+		SpawnProp(RockMesh, RockSpots[i], FRotator(0.0f, i * 63.0f, 0.0f), FVector(1.4f));
+	}
+
+	const FVector CrateSpots[] = {
+		FVector(550, 520, 0), FVector(660, 520, 0), FVector(-580, -460, 0), FVector(1050, -1150, 16), FVector(-1350, 1200, 16)
+	};
+	for (int32 i = 0; i < UE_ARRAY_COUNT(CrateSpots); ++i)
+	{
+		SpawnProp(CrateMesh, CrateSpots[i], FRotator(0.0f, i * 25.0f, 0.0f), FVector(1.1f));
+	}
+
+	SpawnProp(SuvMesh, FVector(780.0f, 260.0f, 0.0f), FRotator(0.0f, 15.0f, 0.0f), FVector(1.15f));
+	SpawnProp(TruckMesh, FVector(-260.0f, -920.0f, 0.0f), FRotator(0.0f, -85.0f, 0.0f), FVector(1.15f));
 }
 
 void UDropZoneWorldSubsystem::SetupPUBGHUDAndUI(UWorld* World)

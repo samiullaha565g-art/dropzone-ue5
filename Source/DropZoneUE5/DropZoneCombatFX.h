@@ -66,4 +66,5 @@ public:
 	static void PlayGunshot(UObject* WorldContext, const FString& WeaponId);
 	static void PlayReload(UObject* WorldContext);
 	static void PlayHitmarker(UObject* WorldContext, bool bHeadshot);
+	static void PlayFootstep(UObject* WorldContext, bool bOnRoad);
 };
