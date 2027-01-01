@@ -112,23 +112,33 @@ fi
 mkdir -p "${OUT_DIR}"
 
 echo "=== Building & Cooking DropZoneUE5 for Android (ARM64 Vulkan, Headless) ==="
-"${RUNUAT}" BuildCookRun \
-  -project="${UPROJ}" \
-  -noP4 \
-  -platform=Android \
-  -cookflavor=ASTC \
-  -clientconfig=Development \
-  -targetplatform=Android \
-  -architecture=arm64 \
-  -build \
-  -cook \
-  -stage \
-  -pak \
-  -archive \
-  -archivedirectory="${OUT_DIR}" \
-  -nullrhi \
-  -unattended \
-  -utf8output
+if [ "$(id -u)" -eq 0 ]; then
+  id -u ue5builder >/dev/null 2>&1 || useradd -m -s /bin/bash ue5builder
+  if [ ! -f /www/Ue5/.ue5builder_ready ]; then
+    chown -R ue5builder:ue5builder /www/Ue5/Engine /www/Ue5/AndroidSDK /www/Ue5/keystore /www/Ue5/builds
+    touch /www/Ue5/.ue5builder_ready
+  fi
+  chown -R ue5builder:ue5builder "${PROJ_DIR}" "${OUT_DIR}"
+  su -s /bin/bash ue5builder -c "export UE_ROOT='${UE_ROOT}' ANDROID_HOME='${ANDROID_HOME}' ANDROID_SDK_ROOT='${ANDROID_SDK_ROOT}' ANDROID_NDK_ROOT='${ANDROID_NDK_ROOT}' NDKROOT='${NDKROOT}' JAVA_HOME='${JAVA_HOME}' HOME=/home/ue5builder; '${RUNUAT}' BuildCookRun -project='${UPROJ}' -noP4 -platform=Android -cookflavor=ASTC -clientconfig=Development -targetplatform=Android -architecture=arm64 -build -cook -stage -pak -archive -archivedirectory='${OUT_DIR}' -nullrhi -unattended -utf8output"
+else
+  "${RUNUAT}" BuildCookRun \
+    -project="${UPROJ}" \
+    -noP4 \
+    -platform=Android \
+    -cookflavor=ASTC \
+    -clientconfig=Development \
+    -targetplatform=Android \
+    -architecture=arm64 \
+    -build \
+    -cook \
+    -stage \
+    -pak \
+    -archive \
+    -archivedirectory="${OUT_DIR}" \
+    -nullrhi \
+    -unattended \
+    -utf8output
+fi
 
 echo "=== Build complete! APKs in ${OUT_DIR}: ==="
 find "${OUT_DIR}" -name "*.apk" -exec ls -lh {} +
